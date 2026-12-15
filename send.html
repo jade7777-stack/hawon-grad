@@ -49,7 +49,7 @@ if(C.closeAt && Date.now() >= Date.parse(C.closeAt)){
 function form(){
   main.innerHTML = `<small>${esc(C.school)} 졸업식</small>
   <h1>졸업을 축하해!</h1>
-  <p class="sub">보호자님, 선생님들의 따뜻한 한마디를 남겨 주세요.<br>① 졸업을 축하할 학생 이름과 함께 한마디 쓰기 (이름은 안 써도 돼요)<br>② 마음에 드는 이모지 고르기(안 골라도 돼요)<br>③ 위로 향한 화살표 누르기 → 졸업식장 화면에 나타나요<br>여러 학생에게 여러 번 보내셔도 좋아요!</p>
+  <p class="sub">보호자님, 선생님들의 따뜻한 한마디를 남겨 주세요.<br>① 졸업을 축하할 학생 이름을 써도 되고, 그냥 축하하는 마음만 남겨 주셔도 돼요<br>② 마음에 드는 이모지 고르기(안 골라도 돼요)<br>③ 위로 향한 화살표 누르기 → 졸업식장 화면에 나타나요<br>여러 학생에게 여러 번 보내셔도 좋아요!</p>
   <form><textarea maxlength="60" aria-label="축하 메시지" placeholder="예) 6년 동안 정말 수고했어!"></textarea>
   <div id="icons"></div>
   <div class="actions"><span id="count">0 / 60</span>
