@@ -18,7 +18,7 @@ window.GRAD_CONFIG = {
   // 배경 사진 (선택). photos 폴더에 사진을 넣고 이름을 적으면 흐리게 바뀌며 지나갑니다.
   // 예: photos: ['photos/01.jpg', 'photos/02.jpg'],
   // 비워 두면 겨울 밤하늘 + 눈 내리는 배경이 나옵니다.
-  photos: [],
+  photos: ['photos/school.jpg'],
 
   // 이 시간이 지나면 메시지 보내기가 닫힙니다.
   closeAt: '2027-01-31T00:00:00+09:00',
