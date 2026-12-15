@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>졸업 축하 메시지 보내기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;padding:28px 18px;color:#1d2a55;
+  font:600 17px Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;letter-spacing:-.025em;
+  background:radial-gradient(85% 70% at 0% 0%,#cfe6ff,transparent),radial-gradient(80% 60% at 100% 100%,#e6dcff,transparent),#f6f8ff}
+h1,p{margin:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+main{width:min(100%,460px)}
+small{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.12em;font-weight:800;color:#4a68b0}
+small:before{content:"🎓";font-size:15px;letter-spacing:0}
+h1{font-size:clamp(32px,8.5vw,42px);letter-spacing:-.06em;margin:14px 0 10px;font-weight:800}
+.sub{color:#5b6788;line-height:1.6;font-size:16px;font-weight:500}
+form{margin:24px 0 18px;padding:20px;border-radius:30px;background:#ffffffc9;border:1px solid #fff;box-shadow:0 20px 60px #3a4f9a1f}
+textarea{font:600 21px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:none;border:none;outline:none;resize:none;width:100%;height:150px;color:inherit}
+textarea::placeholder{color:#9aa3bd}
+#icons,.actions{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#icons{border-top:1px solid #1d2a5514;padding:16px 0}
+#icons button{border-radius:50%;width:18%;max-width:60px;aspect-ratio:1;font-size:clamp(23px,7vw,31px);padding:0;transition:.2s}
+#icons [aria-pressed=true]{background:#e3ecff;box-shadow:inset 0 0 0 2px #4a68b0;transform:scale(1.07)}
+.actions{color:#6d7795;font-size:14px}
+.submit{width:56px;height:56px;border-radius:50%;background:#2f4c9c;color:#fff;display:grid;place-items:center}
+.submit:disabled{background:#d6dbe8}
+#info{color:#6d7795;font-size:14px;line-height:1.6;text-align:center;font-weight:500}
+.done{text-align:center}.done .big{font-size:76px}
+.again{background:#1d2a55;color:#fff;padding:15px 26px;border-radius:40px;margin-top:22px}
+</style>
+</head>
+<body>
+<main id="main"></main>
+<script src="config.js"></script>
+<script>
+(() => {
+const C = Object.assign({school:'하원초등학교', subtitle:'', scriptUrl:'', icons:['❤️','👏','🎓','🌟','💐'], iconNames:['하트','박수','학사모','별','꽃다발']}, window.GRAD_CONFIG||{});
+const $ = s => document.querySelector(s), main = $('#main');
+const KEY = 'hawon-grad-draft';
+
+if(C.closeAt && Date.now() >= Date.parse(C.closeAt)){
+  main.innerHTML = '<div class="done"><div class="big">🎓</div><h1>졸업을 축하해!</h1><p class="sub">메시지 보내기가 마감되었어요. 함께해 주셔서 고맙습니다.</p></div>';
+  return;
+}
+
+function form(){
+  main.innerHTML = `<small>${esc(C.school)} 졸업식</small>
+  <h1>졸업을 축하해!</h1>
+  <p class="sub">졸업생에게 전하고 싶은 한마디를 남겨 주세요.<br>졸업식장 화면에 바로 나타나요.</p>
+  <form><textarea maxlength="60" aria-label="축하 메시지" placeholder="예) 6년 동안 정말 수고했어!"></textarea>
+  <div id="icons"></div>
+  <div class="actions"><span id="count">0 / 60</span>
+  <button class="submit" aria-label="메시지 보내기" disabled><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button></div></form>
+  <p id="info">보낸 글은 졸업식장 화면에 공개됩니다.<br>이름 대신 별명을, 연락처 같은 개인정보는 적지 말아 주세요.</p>`;
+  let icon = 0;
+  const field = $('textarea'), btn = $('.submit'), box = $('#icons');
+  C.icons.forEach((v,i) => {
+    const b = document.createElement('button'); b.type='button'; b.textContent=v;
+    b.setAttribute('aria-label', C.iconNames[i]||v); b.setAttribute('aria-pressed', i===0);
+    b.onclick = () => { icon=i; [...box.children].forEach((x,j)=>x.setAttribute('aria-pressed', i===j)) };
+    box.append(b);
+  });
+  field.oninput = () => { $('#count').textContent = field.value.length + ' / 60'; btn.disabled = !field.value.trim() };
+  $('form').onsubmit = e => { e.preventDefault(); if(field.value.trim()) deliver({op:'post', body:field.value.trim(), icon, nonce: uid()}) };
+  return {field, btn, box, setIcon:i=>box.children[i]?.click()};
+}
+
+function uid(){ return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2)) }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
+
+async function post(payload){
+  // Apps Script는 text/plain으로 보내야 추가 확인 요청 없이 바로 받습니다.
+  try{
+    const r = await fetch(C.scriptUrl, {method:'POST', body:JSON.stringify(payload), headers:{'Content-Type':'text/plain;charset=utf-8'}});
+    if(!r.ok) return false;
+    const j = await r.json().catch(()=>({ok:true}));
+    return j.ok !== false;
+  }catch(err){
+    // 일부 브라우저에서 응답을 읽지 못하는 경우: 보내기만 하고 성공으로 봅니다(서버가 중복을 걸러 냄).
+    try{ await fetch(C.scriptUrl, {method:'POST', mode:'no-cors', body:JSON.stringify(payload)}); return true }catch{ return false }
+  }
+}
+
+let posting = false;
+async function deliver(payload){
+  if(posting) return; posting = true;
+  try{ localStorage.setItem(KEY, JSON.stringify(payload)) }catch{}
+  const f = form(); f.field.value = payload.body; f.field.oninput(); f.setIcon(payload.icon);
+  f.field.readOnly = true; f.btn.disabled = true; [...f.box.children].forEach(b=>b.disabled=true);
+  if(!C.scriptUrl){
+    await new Promise(r=>setTimeout(r,700));
+  }else{
+    let attempt = 0;
+    while(true){
+      $('#info').textContent = navigator.onLine ? (attempt ? '다시 보내는 중이에요…' : '보내는 중이에요. 잠시만 기다려 주세요.') : '인터넷이 연결되면 자동으로 다시 보낼게요.';
+      if(await post(payload)) break;
+      attempt++;
+      await new Promise(r => setTimeout(r, Math.min(15000, 800*2**Math.min(5,attempt))));
+    }
+  }
+  try{ localStorage.removeItem(KEY) }catch{}
+  posting = false;
+  main.innerHTML = `<div class="done"><div class="big">${esc(C.icons[payload.icon]||'❤️')}</div><h1>마음을 보냈어요!</h1>
+  <p class="sub">${C.scriptUrl ? '축하 메시지가 곧 졸업식장 화면에 나타나요.' : '(미리보기 모드라 실제로 저장되지는 않았어요.)'}</p>
+  <button class="again">한 번 더 쓰기</button></div>`;
+  $('.again').onclick = form;
+}
+
+form();
+try{ const saved = JSON.parse(localStorage.getItem(KEY)); if(saved && saved.op==='post' && saved.body && saved.nonce) deliver(saved) }catch{}
+})();
+</script>
+</body>
+</html>

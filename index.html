@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>하원초 졸업 메시지 라이브</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{color:#fff;background:#0d1b3a;font:600 17px Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;letter-spacing:-.025em;overflow:hidden}
+h1,h2,p{margin:0}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffd36b;outline-offset:3px}
+
+.wall{position:fixed;inset:0;overflow:hidden;isolation:isolate;
+  background:radial-gradient(120% 80% at 20% 0%,#3d6fb8 0%,transparent 60%),
+             radial-gradient(90% 70% at 100% 100%,#7c5fae 0%,transparent 60%),
+             linear-gradient(180deg,#14305f,#1d2a55 55%,#2b2557)}
+.aurora{position:absolute;inset:-20%;z-index:-4;opacity:.55;filter:blur(60px);
+  background:radial-gradient(40% 30% at 30% 30%,#6fd3ff88,transparent 70%),
+             radial-gradient(35% 25% at 70% 40%,#ffb3d488,transparent 70%),
+             radial-gradient(30% 30% at 50% 80%,#ffe39a66,transparent 70%);
+  animation:aurora 26s ease-in-out infinite alternate}
+@keyframes aurora{to{transform:translate3d(6%,-4%,0) rotate(8deg) scale(1.08)}}
+.bg{position:absolute;inset:-10%;width:120%;height:120%;object-fit:cover;filter:blur(12px) saturate(135%) brightness(.8);transition:opacity 2.2s;z-index:-3}
+.wall:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,#0a163066,#0a163010 45%,#120d2a70)}
+.bgtitle{position:absolute;left:0;right:0;top:50%;transform:translateY(-54%);z-index:0;text-align:center;pointer-events:none;line-height:1.15;font-weight:800;letter-spacing:-.05em;color:#fff;opacity:.2;text-shadow:0 0 40px #ffffff55}
+.bgtitle b{display:block;font-size:clamp(46px,9.5vw,190px);font-weight:800}
+.bgtitle i{display:block;font-style:normal;font-size:clamp(22px,3.6vw,72px);font-weight:700;letter-spacing:.2em;margin-top:.2em;opacity:.9}
+canvas#snow{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+/* 아래쪽 눈 쌓인 언덕과 학교 실루엣 */
+.ground{position:absolute;left:0;right:0;bottom:0;height:16vh;z-index:0;pointer-events:none}
+.ground svg{width:100%;height:100%;display:block}
+
+.glass{background:linear-gradient(135deg,#ffffff38,#ffffff12 50%,#ffffff26);border:1px solid #ffffff5c;
+  box-shadow:inset 0 1px 1px #ffffff80,0 12px 38px #0a102a33;backdrop-filter:blur(22px) saturate(130%);-webkit-backdrop-filter:blur(22px) saturate(130%)}
+
+header{position:absolute;z-index:3;top:4%;left:4%;right:4%;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;pointer-events:none}
+header>*{pointer-events:auto}
+.titles small{display:inline-flex;align-items:center;gap:8px;font-size:clamp(12px,.9vw,17px);letter-spacing:.12em;font-weight:700;margin-bottom:10px;opacity:.95}
+.titles small:before{content:"";width:9px;height:9px;border-radius:50%;background:#ffd36b;box-shadow:0 0 0 0 #ffd36b99;animation:live 1.8s infinite}
+@keyframes live{70%{box-shadow:0 0 0 9px #ffd36b00}}
+.titles h1{font-size:clamp(28px,3.6vw,72px);font-weight:800;letter-spacing:-.05em;line-height:1.1;text-shadow:0 4px 24px #0a102a55}
+.titles p{margin-top:10px;font-size:clamp(15px,1.35vw,28px);font-weight:600;opacity:.92}
+.titles .school{display:inline-flex;align-items:center;gap:.45em}
+.titles .school svg{width:1.2em;height:1.2em}
+
+nav{border-radius:50px;display:flex;padding:5px;font-size:14px}
+nav button{padding:11px 16px;border-radius:28px}nav button:hover{background:#ffffff26}
+
+aside.qrbox{position:absolute;z-index:3;right:4%;bottom:5%;background:#fff;color:#1d2a55;border-radius:26px;padding:10px 10px 14px;text-align:center;font-weight:800;font-size:clamp(14px,1.05vw,22px);cursor:zoom-in;box-shadow:0 18px 50px #0a102a55}
+aside.qrbox .qr{width:clamp(130px,12vw,240px)}
+aside.qrbox span{display:block;margin-top:4px}
+.qr{aspect-ratio:1;margin:auto}.qr svg{display:block;width:100%;height:auto}
+
+.bubble{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.55em;max-width:min(38vw,760px);padding:.62em 1.05em .62em .8em;border-radius:1.3em;
+  font-size:clamp(17px,1.7vw,40px);font-weight:700;line-height:1.32;z-index:1;text-shadow:0 2px 10px #0a102a66;overflow-wrap:anywhere;will-change:transform,opacity;background-color:#0d1b3a2e}
+.bubble .ic{font-size:1.15em;flex:none;filter:drop-shadow(0 2px 4px #0003)}
+.bubble.new{box-shadow:inset 0 1px 1px #ffffff80,0 0 0 2px #ffd36baa,0 12px 38px #0a102a33}
+.floatIcon{position:absolute;left:0;top:0;line-height:1.2;z-index:1;filter:drop-shadow(0 4px 8px #0a102a40);will-change:transform,opacity;pointer-events:none}
+
+.notice{position:absolute;z-index:3;left:4%;bottom:5%;font-size:13px;opacity:.75;font-weight:500}
+.demo-badge{position:absolute;z-index:3;left:50%;bottom:5%;transform:translateX(-50%);padding:9px 16px;border-radius:30px;font-size:13px;font-weight:700}
+
+.clean nav button:not(#full),.clean .notice,.clean .demo-badge{display:none}
+.hideqr aside.qrbox{display:none}
+
+dialog{border:0;padding:24px 26px;border-radius:30px;text-align:center;background:#fff;color:#1d2a55;box-shadow:0 16px 60px #0006}
+dialog::backdrop{background:#0a102a99;backdrop-filter:blur(10px)}
+dialog h2{font-size:clamp(22px,2vw,34px);letter-spacing:-.04em;margin:6px 30px 4px}
+dialog p{font-size:16px;color:#55607e;margin-bottom:10px}
+dialog .qr{width:min(70vw,58vh,560px)}
+dialog .row{display:flex;gap:10px;justify-content:center;margin-top:12px}
+dialog .row button{border-radius:30px;background:#1d2a55;color:#fff;padding:12px 24px}
+dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
+#dismiss{position:absolute;right:14px;top:14px;background:#eef1f7;width:38px;height:38px;border-radius:50%;font-size:22px;line-height:1}
+
+@media(max-width:760px){aside.qrbox{display:none}.bubble{max-width:84vw;font-size:16px}nav{font-size:12px}}
+@media print{
+  body{background:#fff;overflow:visible}
+  .wall{position:static;background:#fff}
+  .wall>*:not(dialog){display:none!important}
+  dialog[open]{position:static;box-shadow:none;margin:30mm auto}
+  dialog .row,#dismiss{display:none}
+  dialog::backdrop{display:none}
+  dialog .qr{width:120mm}
+}
+</style>
+</head>
+<body>
+<div class="wall" id="wall">
+  <div class="aurora"></div>
+  <canvas id="snow"></canvas>
+  <div class="bgtitle" aria-hidden="true"><b id="bgMain">하원초 42회 졸업식</b><i id="bgSub">2026. 12. 31.</i></div>
+  <div class="ground" aria-hidden="true">
+    <svg viewBox="0 0 1600 200" preserveAspectRatio="none">
+      <path d="M0 120 Q200 70 420 110 T860 100 T1280 90 T1600 105 V200 H0Z" fill="#ffffff22"/>
+      <g fill="#ffffff30">
+        <!-- 작은 학교 실루엣 -->
+        <rect x="1180" y="58" width="190" height="70" rx="4"/>
+        <rect x="1255" y="22" width="40" height="40"/>
+        <polygon points="1250,24 1275,4 1300,24"/>
+        <circle cx="1275" cy="40" r="9" fill="#ffffff55"/>
+      </g>
+      <g fill="#ffffff26">
+        <polygon points="160,120 190,50 220,120"/><polygon points="205,118 230,66 255,118"/>
+        <polygon points="1450,112 1480,44 1510,112"/>
+      </g>
+      <path d="M0 150 Q300 110 640 140 T1200 135 T1600 140 V200 H0Z" fill="#ffffff38"/>
+    </svg>
+  </div>
+
+  <header>
+    <div class="titles">
+      <small id="status">LIVE</small>
+      <h1 id="title">졸업을 축하해!</h1>
+      <p><span class="school"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4 2 9l10 5 10-5-10-5Z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/><path d="M22 9v6"/></svg><span id="school">하원초등학교</span></span> · <span id="subtitle">제42회 졸업식</span></p>
+    </div>
+    <nav class="glass">
+      <button id="qrToggle" title="단축키 H">QR 숨기기</button>
+      <button id="full">전체 화면</button>
+    </nav>
+  </header>
+
+  <aside class="qrbox" tabindex="0" role="button" aria-label="QR 크게 보기">
+    <div class="qr" role="img" aria-label="축하 메시지 보내기 QR"></div>
+    <span>축하 메시지 보내기</span>
+  </aside>
+
+  <div class="notice" id="notice"></div>
+
+  <dialog id="qrDialog">
+    <button id="dismiss" aria-label="닫기">×</button>
+    <h2>졸업 축하 메시지 보내기</h2>
+    <p>휴대폰 카메라로 QR을 찍고 한마디를 남겨 주세요.</p>
+    <div class="qr" role="img" aria-label="축하 메시지 보내기 QR"></div>
+    <div class="url" id="sendUrlText"></div>
+    <div class="row"><button id="printQr">인쇄하기</button></div>
+  </dialog>
+</div>
+
+<script src="config.js"></script>
+<script src="qrcode.js"></script>
+<script>
+(() => {
+const C = Object.assign({
+  school:'하원초등학교', title:'졸업을 축하해!', subtitle:'', scriptUrl:'', sendUrl:'', photos:[],
+  icons:['❤️','👏','🎓','🌟','💐']
+}, window.GRAD_CONFIG || {});
+const $ = s => document.querySelector(s);
+const wall = $('#wall');
+const icons = C.icons;
+const rnd = (a,b) => a + Math.random()*(b-a);
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]} return a };
+const demo = !C.scriptUrl;
+
+$('#title').textContent = C.title;
+$('#school').textContent = C.school;
+$('#subtitle').textContent = C.subtitle;
+document.title = C.school + ' 졸업 메시지 라이브';
+
+/* ---------- QR ---------- */
+const sendUrl = C.sendUrl || new URL('send.html', location.href).href;
+function qrSvg(text){
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({cellSize:8, margin:2, scalable:true});
+}
+document.querySelectorAll('.qr').forEach(el => el.innerHTML = qrSvg(sendUrl));
+$('#sendUrlText').textContent = sendUrl;
+const dlg = $('#qrDialog');
+$('aside.qrbox').onclick = () => dlg.showModal();
+$('aside.qrbox').onkeydown = e => { if(e.key==='Enter'||e.key===' '){e.preventDefault();dlg.showModal()} };
+$('#dismiss').onclick = () => dlg.close();
+dlg.onclick = e => { if(e.target===dlg) dlg.close() };
+$('#printQr').onclick = () => window.print();
+
+/* ---------- 화면 버튼 ---------- */
+const full = $('#full');
+function cleanMode(on){ wall.classList.toggle('clean',on); full.textContent = on ? '×' : '전체 화면' }
+full.onclick = async () => {
+  if(document.fullscreenElement) return document.exitFullscreen();
+  try{ await document.documentElement.requestFullscreen() }catch{ cleanMode(!wall.classList.contains('clean')) }
+};
+document.onfullscreenchange = () => cleanMode(!!document.fullscreenElement);
+function toggleQr(){ wall.classList.toggle('hideqr'); $('#qrToggle').textContent = wall.classList.contains('hideqr') ? 'QR 보이기' : 'QR 숨기기' }
+$('#qrToggle').onclick = toggleQr;
+document.addEventListener('keydown', e => {
+  if(dlg.open) return;
+  if(e.key==='h'||e.key==='H'||e.key==='ㅗ') toggleQr();
+  if(e.key==='q'||e.key==='Q'||e.key==='ㅂ') dlg.showModal();
+  if(e.key==='f'||e.key==='F'||e.key==='ㄹ') full.click();
+});
+
+/* ---------- 눈 ---------- */
+const cv = $('#snow'), cx = cv.getContext('2d');
+let flakes = [];
+function sizeSnow(){
+  const dpr = Math.min(2, devicePixelRatio||1);
+  cv.width = innerWidth*dpr; cv.height = innerHeight*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+  const n = Math.round(Math.min(160, innerWidth*innerHeight/14000));
+  flakes = Array.from({length:n}, () => ({x:rnd(0,innerWidth), y:rnd(0,innerHeight), r:rnd(.8,3.2), s:rnd(.25,1.1), w:rnd(0,6.28), a:rnd(.35,.9)}));
+}
+let lastT = 0;
+function snow(t){
+  const dt = Math.min(50, t-lastT||16)/16; lastT = t;
+  cx.clearRect(0,0,innerWidth,innerHeight);
+  for(const f of flakes){
+    f.y += f.s*dt; f.w += .01*dt; f.x += Math.sin(f.w)*.35*dt;
+    if(f.y > innerHeight+5){ f.y = -5; f.x = rnd(0,innerWidth) }
+    cx.globalAlpha = f.a; cx.beginPath(); cx.arc(f.x,f.y,f.r,0,6.283); cx.fillStyle='#fff'; cx.fill();
+  }
+  requestAnimationFrame(snow);
+}
+sizeSnow(); requestAnimationFrame(snow);
+
+/* ---------- 배경 사진 (선택) ---------- */
+let lastImg = null, photoBag = [];
+async function photo(){
+  if(!C.photos.length) return;
+  if(!photoBag.length) photoBag = shuffle([...C.photos]);
+  const img = new Image(); img.className='bg'; img.alt=''; img.src = photoBag.pop();
+  try{
+    await img.decode();
+    img.style.opacity = 0; wall.prepend(img); img.offsetWidth; img.style.opacity = 1;
+    const old = lastImg; lastImg = img; if(old) setTimeout(()=>old.remove(), 2400);
+  }catch{}
+  setTimeout(photo, 8000);
+}
+photo();
+
+/* ---------- 메시지 ---------- */
+const sample = ['졸업 축하해! 정말 자랑스러워','6년 동안 정말 수고 많았어','멋진 중학생이 될 거야!','하원초에서의 추억, 오래 기억하자','너의 새로운 시작을 응원해','첫 등교가 엊그제 같은데!','늘 네 편이야, 사랑해','빛나는 내일을 기대할게','함께 웃었던 모든 날이 고마워','꿈을 향해 한 걸음씩!','우리 반 최고! 다 같이 졸업 축하해','건강하고 행복하게 자라렴']
+  .map((body,i)=>({id:'d'+i, body, icon:[0,1,2,3,4,0,2,3][i%8]}));
+let notes = demo ? sample : [];
+let fresh = [], queue = [], previous = null, freshIcons = [];
+function next(){
+  if(fresh.length) return fresh.shift();
+  if(!queue.length){ queue = shuffle([...notes]); if(queue.length>1 && queue[0]===previous) queue.push(queue.shift()) }
+  return queue.shift();
+}
+const active = new Set();
+const DUR = 22000;
+function path(x,dx,w,h,spin){
+  const H = innerHeight, r = (!wall.classList.contains('hideqr') && innerWidth>760) ? $('aside.qrbox').getBoundingClientRect() : null;
+  let vis = 1;
+  return Array.from({length:61},(_,i)=>{
+    const t=i/60, left=x+t*dx, top=H-t*(H+h);
+    if(r && r.width){
+      const d = Math.hypot(Math.max(0,left-r.right,r.left-left-w), Math.max(0,top-r.bottom,r.top-top-h));
+      const u = Math.max(0,Math.min(1,(d-24)/120)); vis = Math.min(vis, u*u*(3-2*u));
+    }
+    const head = $('header').getBoundingClientRect();
+    const fadeTop = Math.max(0,Math.min(1,(top-head.bottom+40)/140));
+    return {offset:t, opacity: vis*Math.min(1,fadeTop)*Math.max(0,Math.min(1,t/.12)),
+      transform:'translate3d('+left+'px,'+top+'px,0)'+(spin?' rotate('+(-14+t*28)+'deg)':'')};
+  });
+}
+function spawn(offset=0){
+  if(!notes.length && !fresh.length) return;
+  const isFresh = fresh.length>0;
+  const d = next(); if(!d) return; previous = d;
+  const el = document.createElement('div'); el.className = 'bubble glass' + (isFresh?' new':'');
+  const ic = document.createElement('span'); ic.className='ic'; ic.textContent = icons[d.icon] || icons[0];
+  const tx = document.createElement('span'); tx.textContent = d.body;
+  el.append(ic, tx); wall.append(el);
+  const w = el.offsetWidth, h = el.offsetHeight, W = innerWidth, H = innerHeight, space = Math.max(0, W-w-32);
+  let best = null, score = -1;
+  for(const p of active) p.age = p.anim.currentTime/DUR;
+  for(let k=0;k<60;k++){
+    let x = rnd(16,16+space), dx = rnd(-.14,.14)*W; dx = Math.max(16-x, Math.min(16+space-x, dx));
+    let q = Infinity;
+    for(const p of active){
+      for(let u=0; u<=1-offset; u+=.1){
+        const dy = Math.abs((H+h)*(1-offset-u)-h/2-((H+p.h)*(1-p.age-u)-p.h/2));
+        const dist = Math.abs(x+dx*(offset+u)+w/2-(p.x+p.dx*(p.age+u)+p.w/2));
+        q = Math.min(q, Math.max(dy/((h+p.h)/2+10), dist/((w+p.w)/2+16)));
+      }
+    }
+    if(q>score){ best={x,dx}; score=q } if(score>1.15) break;
+  }
+  const anim = el.animate(path(best.x,best.dx,w,h,false), {duration:DUR, fill:'both', easing:'linear'});
+  anim.currentTime = offset*DUR;
+  const item = {anim, x:best.x, dx:best.dx, w, h}; active.add(item);
+  anim.onfinish = () => { el.remove(); active.delete(item) };
+}
+let iconBag = [];
+function floatIcon(offset=0){
+  if(!notes.length) return;
+  if(!iconBag.length) iconBag = shuffle(notes.map(n=>n.icon));
+  const el = document.createElement('div'); el.className='floatIcon';
+  el.textContent = icons[freshIcons.length ? freshIcons.shift() : iconBag.shift()] || icons[0];
+  el.style.fontSize = rnd(30, Math.min(76, innerWidth*.1))+'px'; wall.append(el);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const x = rnd(20, innerWidth-w-20); let dx = rnd(-.22,.22)*innerWidth; dx = Math.max(16-x, Math.min(innerWidth-w-16-x, dx));
+  const anim = el.animate(path(x,dx,w,h,true), {duration:rnd(14000,21000), fill:'both'});
+  anim.currentTime = offset*anim.effect.getTiming().duration;
+  anim.onfinish = () => el.remove();
+}
+const maxOn = () => innerWidth<760 ? 8 : 15;
+let tick, emojiTick;
+function start(){
+  for(const p of active) p.anim.cancel(); active.clear();
+  document.querySelectorAll('.bubble,.floatIcon').forEach(n=>n.remove());
+  clearInterval(tick); clearInterval(emojiTick); iconBag = [];
+  if(notes.length){
+    for(let i=0;i<Math.min(innerWidth<760?3:6, notes.length);i++) floatIcon(.08+i*.115);
+    const n = Math.min(maxOn(), notes.length);
+    for(let i=0;i<n;i++) spawn(notes.length===1 ? .075 : .73 - i*.73/n);
+  }
+  emojiTick = setInterval(()=>{ if(!document.hidden) floatIcon() }, innerWidth<760?5400:3200);
+  tick = setInterval(()=>{ if(!document.hidden && active.size < Math.min(maxOn(), Math.max(notes.length,1))) spawn() }, DUR/maxOn());
+}
+let rt, lastW = innerWidth;
+addEventListener('resize', () => { sizeSnow(); if(Math.abs(lastW-innerWidth)<4) return; lastW=innerWidth; clearTimeout(rt); rt=setTimeout(start,250) });
+
+/* ---------- 실시간 불러오기 (구글 시트) ---------- */
+const seen = new Set();
+let idle = 0, first = true;
+function setStatus(t){ $('#status').textContent = t }
+async function poll(){
+  if(document.hidden){ setTimeout(poll, 3000); return }
+  try{
+    const r = await fetch(C.scriptUrl + (C.scriptUrl.includes('?')?'&':'?') + 'op=read&t=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) throw 0;
+    const data = await r.json();
+    const rows = (data.messages||[]).map(m => ({id:String(m.id), body:String(m.body), icon:Number(m.icon)||0}));
+    const ids = new Set(rows.map(m=>m.id));
+    const removed = notes.some(n => !ids.has(n.id));
+    const added = rows.filter(m => !seen.has(m.id));
+    added.forEach(m => seen.add(m.id));
+    notes = rows;
+    if(removed){ queue = []; fresh = fresh.filter(f=>ids.has(f.id)); start() }  // 숨긴 메시지는 바로 사라지게
+    if(first){ first = false; start() }
+    else if(added.length){
+      fresh.push(...added); freshIcons.push(...added.map(m=>m.icon)); queue = [];
+      if(active.size < maxOn()) spawn(.04);
+    }
+    idle = added.length ? 0 : idle+1;
+    setStatus(rows.length ? 'LIVE · ' + rows.length + '개의 마음' : 'LIVE · 메시지를 기다리고 있어요');
+  }catch{
+    idle++; setStatus('다시 연결 중…');
+  }
+  setTimeout(poll, idle<10 ? 2000 : 4000);
+}
+
+if(demo){
+  setStatus('LIVE · 미리보기');
+  const b = document.createElement('div'); b.className='demo-badge glass';
+  b.textContent = '미리보기 모드 · config.js에 Apps Script 주소를 넣으면 실제 메시지가 나옵니다';
+  wall.append(b);
+  start();
+}else{
+  setStatus('LIVE · 연결 중…');
+  poll();
+}
+})();
+</script>
+</body>
+</html>
