@@ -10,7 +10,7 @@ window.GRAD_CONFIG = {
 
   // 구글 Apps Script 웹 앱 주소 (README의 2단계에서 복사한 주소)
   // 비워 두면 예시 메시지가 흐르는 '미리보기 모드'로 열립니다.
-  scriptUrl: '',
+  scriptUrl: 'https://script.google.com/macros/s/AKfycbz1hmJhoxYrNIiWg6Sccwe7e6Te2Y9ZZ5pMcHy5jRJlTiJ2uTme-xj0v-pN5eknsOzD/exec',
 
   // 학부모가 QR로 들어갈 주소. 비워 두면 같은 폴더의 send.html을 자동으로 씁니다.
   sendUrl: '',
