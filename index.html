@@ -67,7 +67,7 @@ aside.qrbox .how{display:block;font-style:normal;font-weight:600;font-size:clamp
 .notice{position:absolute;z-index:3;left:4%;bottom:5%;font-size:13px;opacity:.75;font-weight:500}
 .demo-badge{position:absolute;z-index:3;left:50%;bottom:5%;transform:translateX(-50%);padding:9px 16px;border-radius:30px;font-size:13px;font-weight:700}
 
-.clean nav button:not(#full),.clean .notice,.clean .demo-badge{display:none}
+.clean nav button:not(#full):not(#bgmBtn),.clean .notice,.clean .demo-badge{display:none}
 .hideqr aside.qrbox{display:none}
 
 dialog{border:0;padding:24px 26px;border-radius:30px;text-align:center;background:#fff;color:#1d2a55;box-shadow:0 16px 60px #0006}
@@ -123,6 +123,7 @@ dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
       <p><span class="school"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4 2 9l10 5 10-5-10-5Z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/><path d="M22 9v6"/></svg><span id="school">하원초등학교</span></span> · <span id="subtitle">제42회 졸업식</span></p>
     </div></div>
     <nav class="glass">
+      <button id="bgmBtn" title="단축키 M" aria-pressed="false">🔇 음악 켜기</button>
       <button id="qrToggle" title="단축키 H">QR 숨기기</button>
       <button id="full">전체 화면</button>
     </nav>
@@ -360,6 +361,93 @@ if(demo){
   setStatus('LIVE · 연결 중…');
   poll();
 }
+})();
+</script>
+
+<script>
+/* ---------- 은은한 배경 음악 (BGM) ----------
+   config.js 에 bgm: 'music/곡.mp3' 를 적으면 그 파일을, 비워 두면 페이지가 직접 만든 잔잔한 음악을 틀어요. */
+(() => {
+const C = window.GRAD_CONFIG || {};
+const btn = document.getElementById('bgmBtn');
+const VOL = typeof C.bgmVolume === 'number' ? C.bgmVolume : 0.22;
+let on = false, started = false, ctx, master, audioEl, timers = [];
+
+function setUi(){ btn.textContent = on ? '🔊 음악 끄기' : '🔇 음악 켜기'; btn.setAttribute('aria-pressed', on) }
+
+/* --- 직접 만드는 음악: 코드(패드) + 가끔 울리는 벨 --- */
+const hz = n => 440*Math.pow(2,(n-69)/12);
+const CHORDS = [[48,55,64,67],[45,52,60,64],[41,48,57,60],[43,50,59,62]];   // C  Am  F  G
+const BELLS = [72,74,76,79,81,84];                                          // 도 레 미 솔 라 도
+function makeReverb(){
+  const d = ctx.createDelay(1); d.delayTime.value = .34;
+  const fb = ctx.createGain(); fb.gain.value = .42;
+  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 2400;
+  d.connect(lp); lp.connect(fb); fb.connect(d);
+  const send = ctx.createGain(); send.gain.value = .55; send.connect(d); lp.connect(master);
+  return send;
+}
+function tone(freq, t0, dur, type, peak, dest, attack, rel){
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq; o.detune.value = (Math.random()-.5)*10;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(peak, t0+attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur+rel);
+  o.connect(g); g.connect(dest); o.start(t0); o.stop(t0+dur+rel+.1);
+}
+function startSynth(){
+  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  master = ctx.createGain(); master.gain.value = 0.0001; master.connect(ctx.destination);
+  const pad = ctx.createBiquadFilter(); pad.type='lowpass'; pad.frequency.value = 1100; pad.connect(master);
+  const rev = makeReverb(); pad.connect(rev);
+  const bell = ctx.createGain(); bell.gain.value = 1; bell.connect(master); bell.connect(rev);
+  let bar = 0;
+  function schedule(){
+    const t = ctx.currentTime + .1, L = 8;
+    CHORDS[bar%4].forEach(n => { tone(hz(n), t, L-.5, 'sine', .11, pad, 2.2, 2.5); tone(hz(n+12), t, L-1, 'triangle', .02, pad, 2.5, 2.5) });
+    // 가끔 울리는 벨 (부드러운 멜로디 느낌)
+    let at = 1.2;
+    while(at < L-1){
+      if(Math.random() < .7){ const n = BELLS[Math.floor(Math.random()*BELLS.length)]; tone(hz(n), t+at, 1.4, 'sine', .05, bell, .01, 2.6) }
+      at += 1 + Math.floor(Math.random()*2)*1.0;
+    }
+    bar++;
+    timers.push(setTimeout(schedule, (L-.4)*1000));
+  }
+  schedule();
+}
+function fade(to, sec){
+  if(master){ master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(to, ctx.currentTime+sec) }
+  if(audioEl){ const from = audioEl.volume, t0 = performance.now(); const step = () => { const k = Math.min(1,(performance.now()-t0)/(sec*1000)); audioEl.volume = from+(to-from)*k; if(k<1) requestAnimationFrame(step) }; step() }
+}
+async function turnOn(){
+  on = true; setUi();
+  if(!started){
+    started = true;
+    if(C.bgm){ audioEl = new Audio(C.bgm); audioEl.loop = true; audioEl.volume = 0; try{ await audioEl.play() }catch{ on=false; started=false; setUi(); return } fade(VOL, 3) }
+    else { startSynth(); fade(VOL, 4) }
+  }else{
+    if(audioEl){ try{ await audioEl.play() }catch{} } else if(ctx.state==='suspended'){ await ctx.resume() }
+    fade(VOL, 1.5);
+  }
+}
+function turnOff(){
+  on = false; setUi(); fade(0.0001, 1.2);
+  setTimeout(() => { if(!on){ if(audioEl) audioEl.pause(); else if(ctx) ctx.suspend() } }, 1400);
+}
+const toggle = () => on ? turnOff() : turnOn();
+btn.onclick = toggle;
+document.addEventListener('keydown', e => { if(e.key==='m'||e.key==='M'||e.key==='ㅡ'){ if(!document.querySelector('dialog[open]')) toggle() } });
+// 브라우저는 소리 자동 재생을 막아서, 화면을 처음 누르거나 키를 누르는 순간 음악을 시작해요(전체 화면 버튼 포함).
+let userTouched = false;
+function firstGesture(e){
+  if(userTouched) return; userTouched = true;
+  if(e.target && e.target.closest && e.target.closest('#bgmBtn')) return;
+  if(!started && C.bgm && C.bgmAutoStart !== false) turnOn();
+}
+addEventListener('pointerdown', firstGesture, {capture:true});
+addEventListener('keydown', firstGesture, {capture:true});
+setUi();
 })();
 </script>
 </body>
