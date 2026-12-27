@@ -176,7 +176,7 @@ dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
   </dialog>
 </div>
 
-<script src="config.js"></script>
+<script src="config.js?v=20261227"></script>
 <script src="qrcode.js"></script>
 <script>
 (() => {
@@ -401,11 +401,13 @@ const C = window.GRAD_CONFIG || {};
 const $ = s => document.querySelector(s);
 const btn = $('#bgmBtn'), panel = $('#bgmPanel'), picker = $('#bgmFiles'), list = $('#bgmList');
 const audio = new Audio(); audio.preload = 'auto';
-let builtin = [];
+let builtin = [], loadingMusic = false;
+addEventListener('hashchange', () => location.reload());
 // 곡은 암호화된 파일(.bin)로만 올라가 있어요. 주소 뒤 #열쇠 가 맞을 때만 이 화면에서 풀려서 재생돼요.
 async function loadBuiltin(){
   const h = location.hash.replace(/^#k=?/, '');
   if(!C.playlist || !C.playlist.length || !h || !(window.crypto && crypto.subtle)) return;
+  loadingMusic = true; try{ render() }catch(e){}
   try{
     const raw = Uint8Array.from(atob(h.replace(/-/g,'+').replace(/_/g,'/')), ch => ch.charCodeAt(0));
     const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
@@ -417,6 +419,7 @@ async function loadBuiltin(){
     }
     builtin = out;
   }catch(e){ console.warn('음악을 풀지 못했어요', e) }
+  loadingMusic = false;
 }
 let tracks = [], cur = 0, wantPlay = false, vol = Number(localStorage.getItem('bgm-vol') ?? .35);
 const KEY='tracks';
@@ -435,7 +438,15 @@ function label(){
 }
 function render(){
   list.innerHTML = '';
-  if(!tracks.length){ list.innerHTML = '<li class="empty">아직 곡이 없어요. 아래 "곡 추가"로 mp3 파일을 골라 주세요.</li>' }
+  if(!tracks.length){
+    const hasList = C.playlist && C.playlist.length;
+    const hasKey = /^#k=./.test(location.hash);
+    const msg = loadingMusic ? '🎵 곡을 불러오는 중이에요… (몇 초 걸려요)'
+      : hasList && !hasKey ? '이 주소에는 음악 열쇠(#k=…)가 없어요. 선생님께 받은 전체 주소로 열어 주세요.'
+      : hasList && hasKey ? '곡을 풀지 못했어요. 주소 끝의 #k=… 부분이 빠지지 않았는지 확인해 주세요.'
+      : '아직 곡이 없어요. 아래 "곡 추가"로 mp3 파일을 골라 주세요.';
+    list.innerHTML = '<li class="empty">' + msg + '</li>';
+  }
   tracks.forEach((t,i) => {
     const li = document.createElement('li'); li.className = i===cur ? 'now' : '';
     const b = document.createElement('button'); b.type='button'; b.className='nm'; b.textContent = (i===cur ? '♪ ' : '') + t.name.replace(/\.[^.]+$/,'');
@@ -494,11 +505,21 @@ document.addEventListener('keydown', e => { if(document.querySelector('dialog[op
 audio.addEventListener('play', label); audio.addEventListener('pause', label);
 let userStopped = false;
 const _pause = pause; pause = function(){ userStopped = true; _pause() };
-load().then(() => {
+const ready = load();
+let gestured = false;
+const go = async () => {
+  removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); gestured = true;
+  await ready;                       // 곡을 푸는 중에 눌러도, 다 풀리면 바로 재생해요
+  if(tracks.length && !userStopped && audio.paused) play(true);
+};
+addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+ready.then(() => {
+  render();
   if(!tracks.length){ const mv=document.querySelector('.minivol'); if(mv) mv.hidden=true; return }
   if(C.bgmAutoStart === false) return;
   // 열자마자 재생 시도. 크롬이 막으면 화면을 처음 누르거나 키를 누르는 순간 시작해요.
-  play(true).then(() => { if(wantPlay && !audio.paused) return; const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); if(!userStopped && audio.paused) play(true) }; addEventListener('pointerdown', go, true); addEventListener('keydown', go, true); label() });
+  play(true).then(() => { if(wantPlay && !audio.paused){ removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true) } label() });
+  if(gestured && audio.paused && !userStopped) play(true);
 });
 })();
 </script>
