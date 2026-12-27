@@ -177,7 +177,7 @@ dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
   </dialog>
 </div>
 
-<script src="config.js?v=20261227"></script>
+<script src="config.js?v=20261227b"></script>
 <script src="qrcode.js"></script>
 <script>
 (() => {
@@ -252,18 +252,38 @@ function snow(t){
 sizeSnow(); requestAnimationFrame(snow);
 
 /* ---------- 배경 사진 (선택) ---------- */
-let lastImg = null, photoBag = [];
+let lastImg = null, photoBag = [], lockedUrls = [];
+// 학생 단체사진은 암호화해서 올려 두고, 선생님용 주소(#k=…)로 열 때만 풀려요.
+async function loadPhotos(){
+  const h = location.hash.replace(/^#k=?/, '') || localStorage.getItem('bgm-key') || '';
+  if(!C.lockedPhotos || !C.lockedPhotos.length || !h || !(window.crypto && crypto.subtle)) return;
+  try{
+    const raw = Uint8Array.from(atob(h.replace(/-/g,'+').replace(/_/g,'/')), ch => ch.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const out = [];
+    for(const src of C.lockedPhotos){
+      try{
+        const buf = new Uint8Array(await (await fetch(src)).arrayBuffer());
+        const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:buf.slice(0,12)}, key, buf.slice(12));
+        out.push(URL.createObjectURL(new Blob([plain], {type:'image/jpeg'})));
+        lockedUrls = [...out];
+      }catch(e){ console.warn('사진을 풀지 못했어요', src) }
+    }
+  }catch(e){ console.warn('사진 열쇠 오류', e) }
+}
 async function photo(){
-  if(!C.photos.length) return;
-  if(!photoBag.length) photoBag = shuffle([...C.photos]);
+  const all = [...C.photos, ...lockedUrls];
+  if(!all.length){ setTimeout(photo, 2000); return }
+  if(!photoBag.length) photoBag = shuffle(all);
   const img = new Image(); img.className='bg'; img.alt=''; img.src = photoBag.pop();
   try{
     await img.decode();
     img.style.opacity = 0; wall.prepend(img); img.offsetWidth; img.style.opacity = 1;
     const old = lastImg; lastImg = img; if(old) setTimeout(()=>old.remove(), 2400);
   }catch{}
-  setTimeout(photo, 8000);
+  setTimeout(photo, 9000);
 }
+loadPhotos();
 photo();
 
 /* ---------- 메시지 ---------- */

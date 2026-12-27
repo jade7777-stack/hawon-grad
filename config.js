@@ -19,6 +19,8 @@ window.GRAD_CONFIG = {
   // 예: photos: ['photos/01.jpg', 'photos/02.jpg'],
   // 비워 두면 겨울 밤하늘 + 눈 내리는 배경이 나옵니다.
   photos: ['photos/school.jpg'],
+  // 학생 단체사진(암호화). 선생님용 주소(#k=…)로 열 때만 흐리게 돌아가며 나와요.
+  lockedPhotos: ['photos/p01.bin', 'photos/p02.bin', 'photos/p03.bin', 'photos/p04.bin', 'photos/p05.bin', 'photos/p06.bin', 'photos/p07.bin', 'photos/p08.bin', 'photos/p09.bin', 'photos/p10.bin', 'photos/p11.bin', 'photos/p12.bin', 'photos/p13.bin'],
 
   // 배경 음악: 링크를 열면 자동으로 이어서 반복 재생(크롬이 막으면 화면을 처음 누를 때 시작).
   playlist: [
