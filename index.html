@@ -417,7 +417,8 @@ let builtin = [], loadingMusic = false;
 addEventListener('hashchange', () => location.reload());
 // 곡은 암호화된 파일(.bin)로만 올라가 있어요. 주소 뒤 #열쇠 가 맞을 때만 이 화면에서 풀려서 재생돼요.
 async function loadBuiltin(){
-  const h = location.hash.replace(/^#k=?/, '');
+  // 열쇠는 주소(#k=…)에서 받고, 이 컴퓨터에 기억해 둬요. 그러면 다음부터는 열쇠 없는 짧은 주소로 열어도 음악이 나와요.
+  const h = location.hash.replace(/^#k=?/, '') || localStorage.getItem('bgm-key') || '';
   if(!C.playlist || !C.playlist.length || !h || !(window.crypto && crypto.subtle)) return;
   loadingMusic = true; try{ render() }catch(e){}
   try{
@@ -430,10 +431,11 @@ async function loadBuiltin(){
       out.push({id:'b'+i, name:t.title, url:URL.createObjectURL(new Blob([plain], {type:'audio/mpeg'})), builtin:true});
     }
     builtin = out;
+    if(/^#k=./.test(location.hash)) localStorage.setItem('bgm-key', location.hash.replace(/^#k=?/, ''));
   }catch(e){ console.warn('음악을 풀지 못했어요', e) }
   loadingMusic = false;
 }
-let tracks = [], cur = 0, wantPlay = false, vol = Number(localStorage.getItem('bgm-vol') ?? .35);
+let tracks = [], cur = 0, wantPlay = false, vol = Number(localStorage.getItem('bgm-vol2') ?? .7);
 const KEY='tracks';
 
 /* --- 곡 보관(IndexedDB): 새로고침해도 목록이 남아요 --- */
@@ -452,7 +454,7 @@ function render(){
   list.innerHTML = '';
   if(!tracks.length){
     const hasList = C.playlist && C.playlist.length;
-    const hasKey = /^#k=./.test(location.hash);
+    const hasKey = /^#k=./.test(location.hash) || !!localStorage.getItem('bgm-key');
     const msg = loadingMusic ? '🎵 곡을 불러오는 중이에요… (몇 초 걸려요)'
       : hasList && !hasKey ? '이 주소에는 음악 열쇠(#k=…)가 없어요. 선생님께 받은 전체 주소로 열어 주세요.'
       : hasList && hasKey ? '곡을 풀지 못했어요. 주소 끝의 #k=… 부분이 빠지지 않았는지 확인해 주세요.'
@@ -520,7 +522,7 @@ $('#bgmNext').onclick = next;
 $('#bgmAdd').onclick = () => picker.click();
 const vr = $('#bgmVol'); vr.value = Math.round(vol*100);
 const vr2 = $('#bgmVol2'); vr2.value = vr.value;
-function setVol(v){ vol = v/100; vr.value = vr2.value = v; localStorage.setItem('bgm-vol', vol); if(!audio.paused){ clearInterval(fadeT); audio.volume = vol } }
+function setVol(v){ vol = v/100; vr.value = vr2.value = v; localStorage.setItem('bgm-vol2', vol); if(!audio.paused){ clearInterval(fadeT); audio.volume = vol } }
 vr.oninput = () => setVol(vr.value); vr2.oninput = () => setVol(vr2.value);
 btn.onclick = () => { panel.hidden = !panel.hidden };
 $('#bgmClose').onclick = () => { panel.hidden = true };
