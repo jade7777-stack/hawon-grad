@@ -152,6 +152,7 @@ dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
   <div id="bgmPanel" class="glass" hidden>
     <div class="bgm-head"><b>🎵 배경 음악</b><button id="bgmClose" type="button" aria-label="닫기">×</button></div>
     <ul id="bgmList"></ul>
+    <div id="bgmNow" style="font-size:13px;opacity:.85;margin:6px 2px"></div>
     <div class="bgm-row"><button id="bgmPlay" type="button">▶ 재생</button><button id="bgmNext" type="button">⏭ 다음 곡</button><button id="bgmAdd" type="button">＋ 곡 추가</button></div>
     <label class="bgm-vol">음량 <input id="bgmVol" type="range" min="0" max="100" step="1"></label>
     <p class="bgm-note">이 컴퓨터에만 저장돼요. 여러 곡은 차례로 이어서 계속 반복됩니다. (M 키: 재생/멈춤)</p>
@@ -276,7 +277,7 @@ function next(){
   return queue.shift();
 }
 const active = new Set();
-const DUR = 22000;
+const DUR = 24000;
 function path(x,dx,w,h,spin){
   const H = innerHeight, r = (!wall.classList.contains('hideqr') && innerWidth>760) ? $('aside.qrbox').getBoundingClientRect() : null;
   let vis = 1;
@@ -292,10 +293,11 @@ function path(x,dx,w,h,spin){
       transform:'translate3d('+left+'px,'+top+'px,0)'+(spin?' rotate('+(-14+t*28)+'deg)':'')};
   });
 }
+let crowded = 0;   // 자리가 없어 미룬 횟수
 function spawn(offset=0){
-  if(!notes.length && !fresh.length) return;
+  if(!notes.length && !fresh.length) return false;
   const isFresh = fresh.length>0;
-  const d = next(); if(!d) return; previous = d;
+  const d = next(); if(!d) return false; previous = d;
   const el = document.createElement('div'); el.className = 'bubble glass' + (isFresh?' new':'');
   const ic = document.createElement('span'); ic.className='ic'; ic.textContent = icons[d.icon] || icons[0];
   const tx = document.createElement('span'); tx.textContent = d.body;
@@ -303,7 +305,7 @@ function spawn(offset=0){
   const w = el.offsetWidth, h = el.offsetHeight, W = innerWidth, H = innerHeight, space = Math.max(0, W-w-32);
   let best = null, score = -1;
   for(const p of active) p.age = p.anim.currentTime/DUR;
-  for(let k=0;k<60;k++){
+  for(let k=0;k<90;k++){
     let x = rnd(16,16+space), dx = rnd(-.14,.14)*W; dx = Math.max(16-x, Math.min(16+space-x, dx));
     let q = Infinity;
     for(const p of active){
@@ -313,13 +315,21 @@ function spawn(offset=0){
         q = Math.min(q, Math.max(dy/((h+p.h)/2+10), dist/((w+p.w)/2+16)));
       }
     }
-    if(q>score){ best={x,dx}; score=q } if(score>1.15) break;
+    if(q>score){ best={x,dx}; score=q } if(score>1.2) break;
   }
+  // 겹칠 것 같으면 지금은 띄우지 않고 잠시 뒤에 다시 시도해요(너무 오래 못 띄우면 그냥 띄워요).
+  if(offset===0 && score < 1.0 && crowded < 4){
+    crowded++; el.remove(); if(isFresh) fresh.unshift(d); else queue.unshift(d); return false;
+  }
+  crowded = 0;
   const anim = el.animate(path(best.x,best.dx,w,h,false), {duration:DUR, fill:'both', easing:'linear'});
   anim.currentTime = offset*DUR;
   const item = {anim, x:best.x, dx:best.dx, w, h}; active.add(item);
   anim.onfinish = () => { el.remove(); active.delete(item) };
+  lastSpawn = performance.now();
+  return true;
 }
+let lastSpawn = 0;
 let iconBag = [];
 function floatIcon(offset=0){
   if(!notes.length) return;
@@ -333,7 +343,8 @@ function floatIcon(offset=0){
   anim.currentTime = offset*anim.effect.getTiming().duration;
   anim.onfinish = () => el.remove();
 }
-const maxOn = () => innerWidth<760 ? 8 : 15;
+const maxOn = () => innerWidth<760 ? 5 : 8;      // 한 화면에 동시에 떠 있는 메시지 수
+const GAP = 2200;                                   // 새 메시지 사이 최소 간격(ms)
 let tick, emojiTick;
 function start(){
   for(const p of active) p.anim.cancel(); active.clear();
@@ -343,9 +354,10 @@ function start(){
     for(let i=0;i<Math.min(innerWidth<760?3:6, notes.length);i++) floatIcon(.08+i*.115);
     const n = Math.min(maxOn(), notes.length);
     for(let i=0;i<n;i++) spawn(notes.length===1 ? .075 : .73 - i*.73/n);
+    lastSpawn = performance.now();
   }
   emojiTick = setInterval(()=>{ if(!document.hidden) floatIcon() }, innerWidth<760?5400:3200);
-  tick = setInterval(()=>{ if(!document.hidden && active.size < Math.min(maxOn(), Math.max(notes.length,1))) spawn() }, DUR/maxOn());
+  tick = setInterval(()=>{ if(!document.hidden && active.size < Math.min(maxOn(), Math.max(notes.length,1)) && performance.now()-lastSpawn > GAP) spawn() }, 700);
 }
 let rt, lastW = innerWidth;
 addEventListener('resize', () => { sizeSnow(); if(Math.abs(lastW-innerWidth)<4) return; lastW=innerWidth; clearTimeout(rt); rt=setTimeout(start,250) });
@@ -369,8 +381,8 @@ async function poll(){
     if(removed){ queue = []; fresh = fresh.filter(f=>ids.has(f.id)); start() }  // 숨긴 메시지는 바로 사라지게
     if(first){ first = false; start() }
     else if(added.length){
-      fresh.push(...added); freshIcons.push(...added.map(m=>m.icon)); queue = [];
-      if(active.size < maxOn()) spawn(.04);
+      fresh.push(...added); freshIcons.push(...added.map(m=>m.icon));   // 새 메시지는 먼저 보여 주고, 돌아가는 순서는 그대로 둬요
+      if(active.size < maxOn() && performance.now()-lastSpawn > GAP) spawn(.04);
     }
     idle = added.length ? 0 : idle+1;
     setStatus(rows.length ? 'LIVE · ' + rows.length + '개의 마음' : 'LIVE · 메시지를 기다리고 있어요');
@@ -473,6 +485,17 @@ async function play(fresh){
 let pause = function(){ wantPlay = false; fadeTo(0, 1, () => { audio.pause(); label() }); label() }
 function toggle(){ (wantPlay && !audio.paused) ? pause() : (userStopped=false, play(false)) }
 function next(){ if(!tracks.length) return; cur = (cur+1) % tracks.length; play(true) }
+window.__bgm = audio;
+const fmt = t => isFinite(t) ? Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0') : '0:00';
+setInterval(() => {
+  const el = document.getElementById('bgmNow'); if(!el) return;
+  const t = tracks[cur];
+  el.textContent = !tracks.length ? '' : (!audio.paused && !audio.ended)
+    ? '▶ 재생 중 · ' + (t ? t.name : '') + ' · ' + fmt(audio.currentTime) + ' / ' + fmt(audio.duration) + ' · 음량 ' + Math.round(audio.volume*100) + '%' + (audio.muted ? ' (음소거)' : '')
+    : '⏸ 멈춰 있어요 (화면을 한 번 누르면 시작해요)';
+  btn.title = el.textContent;
+}, 500);
+audio.addEventListener('play', () => { try{ if('mediaSession' in navigator){ const t = tracks[cur]; navigator.mediaSession.metadata = new MediaMetadata({title: t ? t.name : '배경 음악', artist: '하원초등학교 제42회 졸업식'}); navigator.mediaSession.playbackState = 'playing' } }catch(e){} });
 audio.onended = () => { if(tracks.length) next() };   // 끝나면 다음 곡, 마지막 곡 다음엔 처음부터 반복
 audio.onerror = () => { if(tracks.length > 1) next() };
 
