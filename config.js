@@ -20,6 +20,14 @@ window.GRAD_CONFIG = {
   // 비워 두면 겨울 밤하늘 + 눈 내리는 배경이 나옵니다.
   photos: ['photos/school.jpg'],
 
+  // 배경 음악: 링크를 열면 자동으로 이어서 반복 재생(크롬이 막으면 화면을 처음 누를 때 시작).
+  playlist: [
+    { title: 'Ready, Get Set, Go! - 페퍼톤스', src: 'music/01.bin' },
+    { title: '찬란 - 나상현씨밴드', src: 'music/02.bin' },
+    { title: '달리기 (Special Clip) - CNBLUE', src: 'music/03.bin' }
+  ],
+  bgmVolume: 0.35,
+
   // 이 시간이 지나면 메시지 보내기가 닫힙니다.
   closeAt: '2027-01-31T00:00:00+09:00',
 

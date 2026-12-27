@@ -401,8 +401,24 @@ const C = window.GRAD_CONFIG || {};
 const $ = s => document.querySelector(s);
 const btn = $('#bgmBtn'), panel = $('#bgmPanel'), picker = $('#bgmFiles'), list = $('#bgmList');
 const audio = new Audio(); audio.preload = 'auto';
-const builtin = (C.playlist||[]).map((t,i)=>({id:'b'+i,name:t.title,url:t.src,builtin:true}));
-let tracks = builtin.slice(), cur = 0, wantPlay = false, vol = Number(localStorage.getItem('bgm-vol') ?? .35);
+let builtin = [];
+// 곡은 암호화된 파일(.bin)로만 올라가 있어요. 주소 뒤 #열쇠 가 맞을 때만 이 화면에서 풀려서 재생돼요.
+async function loadBuiltin(){
+  const h = location.hash.replace(/^#k=?/, '');
+  if(!C.playlist || !C.playlist.length || !h || !(window.crypto && crypto.subtle)) return;
+  try{
+    const raw = Uint8Array.from(atob(h.replace(/-/g,'+').replace(/_/g,'/')), ch => ch.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    const out = [];
+    for(const [i,t] of C.playlist.entries()){
+      const buf = new Uint8Array(await (await fetch(t.src)).arrayBuffer());
+      const plain = await crypto.subtle.decrypt({name:'AES-GCM', iv:buf.slice(0,12)}, key, buf.slice(12));
+      out.push({id:'b'+i, name:t.title, url:URL.createObjectURL(new Blob([plain], {type:'audio/mpeg'})), builtin:true});
+    }
+    builtin = out;
+  }catch(e){ console.warn('음악을 풀지 못했어요', e) }
+}
+let tracks = [], cur = 0, wantPlay = false, vol = Number(localStorage.getItem('bgm-vol') ?? .35);
 const KEY='tracks';
 
 /* --- 곡 보관(IndexedDB): 새로고침해도 목록이 남아요 --- */
@@ -457,6 +473,7 @@ picker.onchange = async () => {
   if(files.length && !wantPlay) play(true);
 };
 async function load(){
+  if(!builtin.length) await loadBuiltin();
   tracks.forEach(t => { if(!t.builtin) URL.revokeObjectURL(t.url) });
   const rows = (await dbAll()).sort((a,b)=>a.id-b.id);
   const curName = tracks[cur]?.name;
