@@ -68,6 +68,23 @@ aside.qrbox .how{display:block;font-style:normal;font-weight:600;font-size:clamp
 .demo-badge{position:absolute;z-index:3;left:50%;bottom:5%;transform:translateX(-50%);padding:9px 16px;border-radius:30px;font-size:13px;font-weight:700}
 
 .clean nav button:not(#full):not(#bgmBtn),.clean .notice,.clean .demo-badge{display:none}
+#bgmPanel{position:absolute;z-index:5;top:calc(4% + 72px);right:4%;width:min(360px,86vw);border-radius:22px;padding:14px 16px 12px;font-size:14px;background:linear-gradient(135deg,#1d2a55cc,#2b2557cc);color:#fff}
+#bgmPanel[hidden]{display:none}
+.bgm-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:15px}
+.bgm-head button{width:30px;height:30px;border-radius:50%;background:#ffffff22;font-size:18px;line-height:1}
+#bgmList{list-style:none;margin:0 0 10px;padding:0;max-height:34vh;overflow:auto}
+#bgmList li{display:flex;align-items:center;gap:4px;border-radius:12px}
+#bgmList li.now{background:#ffffff1f}
+#bgmList .nm{flex:1;text-align:left;padding:8px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+#bgmList .del{width:28px;height:28px;border-radius:50%;opacity:.7}
+#bgmList .empty{padding:8px 10px;opacity:.85;font-weight:500;line-height:1.5}
+.bgm-row{display:flex;gap:6px;flex-wrap:wrap}
+.bgm-row button{flex:1;padding:9px 6px;border-radius:14px;background:#ffffff26;font-weight:700;font-size:13px;white-space:nowrap}
+.bgm-row button:hover{background:#ffffff3d}
+.bgm-vol{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600}
+.bgm-vol input{flex:1;accent-color:#ffd36b}
+.bgm-note{margin-top:8px;font-size:12px;opacity:.75;font-weight:500;line-height:1.45}
+.clean #bgmPanel{top:calc(4% + 64px)}
 .hideqr aside.qrbox{display:none}
 
 dialog{border:0;padding:24px 26px;border-radius:30px;text-align:center;background:#fff;color:#1d2a55;box-shadow:0 16px 60px #0006}
@@ -123,12 +140,20 @@ dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
       <p><span class="school"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 4 2 9l10 5 10-5-10-5Z"/><path d="M6 11v5c2 2 10 2 12 0v-5"/><path d="M22 9v6"/></svg><span id="school">하원초등학교</span></span> · <span id="subtitle">제42회 졸업식</span></p>
     </div></div>
     <nav class="glass">
-      <button id="bgmBtn" title="단축키 M" aria-pressed="false">🔇 음악 켜기</button>
+      <button id="bgmBtn" title="음악 (단축키 M: 재생/멈춤)" aria-pressed="false">🎵 음악</button>
       <button id="qrToggle" title="단축키 H">QR 숨기기</button>
       <button id="full">전체 화면</button>
     </nav>
   </header>
 
+  <div id="bgmPanel" class="glass" hidden>
+    <div class="bgm-head"><b>🎵 배경 음악</b><button id="bgmClose" type="button" aria-label="닫기">×</button></div>
+    <ul id="bgmList"></ul>
+    <div class="bgm-row"><button id="bgmPlay" type="button">▶ 재생</button><button id="bgmNext" type="button">⏭ 다음 곡</button><button id="bgmAdd" type="button">＋ 곡 추가</button></div>
+    <label class="bgm-vol">음량 <input id="bgmVol" type="range" min="0" max="100" step="1"></label>
+    <p class="bgm-note">이 컴퓨터에만 저장돼요. 여러 곡은 차례로 이어서 계속 반복됩니다. (M 키: 재생/멈춤)</p>
+    <input id="bgmFiles" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple hidden>
+  </div>
   <aside class="qrbox" tabindex="0" role="button" aria-label="QR 크게 보기">
     <div class="qr" role="img" aria-label="축하 메시지 보내기 QR"></div>
     <span>축하 메시지 보내기</span>
@@ -365,89 +390,83 @@ if(demo){
 </script>
 
 <script>
-/* ---------- 은은한 배경 음악 (BGM) ----------
-   config.js 에 bgm: 'music/곡.mp3' 를 적으면 그 파일을, 비워 두면 페이지가 직접 만든 잔잔한 음악을 틀어요. */
+/* ---------- 배경 음악 (강당 컴퓨터에서 곡 파일을 골라 넣어 재생) ----------
+   곡은 이 컴퓨터의 브라우저에만 저장돼요. GitHub·인터넷에는 올라가지 않아요. */
 (() => {
-const C = window.GRAD_CONFIG || {};
-const btn = document.getElementById('bgmBtn');
-const VOL = typeof C.bgmVolume === 'number' ? C.bgmVolume : 0.22;
-let on = false, started = false, ctx, master, audioEl, timers = [];
+const $ = s => document.querySelector(s);
+const btn = $('#bgmBtn'), panel = $('#bgmPanel'), picker = $('#bgmFiles'), list = $('#bgmList');
+const audio = new Audio(); audio.preload = 'auto';
+let tracks = [], cur = 0, wantPlay = false, vol = Number(localStorage.getItem('bgm-vol') ?? .35);
+const KEY='tracks';
 
-function setUi(){ btn.textContent = on ? '🔊 음악 끄기' : '🔇 음악 켜기'; btn.setAttribute('aria-pressed', on) }
+/* --- 곡 보관(IndexedDB): 새로고침해도 목록이 남아요 --- */
+const dbp = new Promise(res => { try{ const q = indexedDB.open('hawon-bgm',1); q.onupgradeneeded = () => q.result.createObjectStore('f',{keyPath:'id',autoIncrement:true}); q.onsuccess = () => res(q.result); q.onerror = () => res(null) }catch{ res(null) } });
+async function dbAll(){ const db = await dbp; if(!db) return []; return new Promise(r => { const q = db.transaction('f').objectStore('f').getAll(); q.onsuccess = () => r(q.result); q.onerror = () => r([]) }) }
+async function dbAdd(file){ const db = await dbp; if(!db) return; return new Promise(r => { const t = db.transaction('f','readwrite'); t.objectStore('f').add({name:file.name, file}); t.oncomplete = r; t.onerror = r }) }
+async function dbDel(id){ const db = await dbp; if(!db) return; return new Promise(r => { const t = db.transaction('f','readwrite'); t.objectStore('f').delete(id); t.oncomplete = r; t.onerror = r }) }
 
-/* --- 직접 만드는 음악: 코드(패드) + 가끔 울리는 벨 --- */
-const hz = n => 440*Math.pow(2,(n-69)/12);
-const CHORDS = [[48,55,64,67],[45,52,60,64],[41,48,57,60],[43,50,59,62]];   // C  Am  F  G
-const BELLS = [72,74,76,79,81,84];                                          // 도 레 미 솔 라 도
-function makeReverb(){
-  const d = ctx.createDelay(1); d.delayTime.value = .34;
-  const fb = ctx.createGain(); fb.gain.value = .42;
-  const lp = ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value = 2400;
-  d.connect(lp); lp.connect(fb); fb.connect(d);
-  const send = ctx.createGain(); send.gain.value = .55; send.connect(d); lp.connect(master);
-  return send;
+function label(){
+  const playing = wantPlay && !audio.paused;
+  btn.textContent = (playing ? '🔊 ' : '🎵 ') + '음악';
+  btn.setAttribute('aria-pressed', playing);
+  $('#bgmPlay').textContent = playing ? '⏸ 멈춤' : '▶ 재생';
 }
-function tone(freq, t0, dur, type, peak, dest, attack, rel){
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.value = freq; o.detune.value = (Math.random()-.5)*10;
-  g.gain.setValueAtTime(0.0001, t0);
-  g.gain.linearRampToValueAtTime(peak, t0+attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur+rel);
-  o.connect(g); g.connect(dest); o.start(t0); o.stop(t0+dur+rel+.1);
+function render(){
+  list.innerHTML = '';
+  if(!tracks.length){ list.innerHTML = '<li class="empty">아직 곡이 없어요. 아래 "곡 추가"로 mp3 파일을 골라 주세요.</li>' }
+  tracks.forEach((t,i) => {
+    const li = document.createElement('li'); li.className = i===cur ? 'now' : '';
+    const b = document.createElement('button'); b.type='button'; b.className='nm'; b.textContent = (i===cur ? '♪ ' : '') + t.name.replace(/\.[^.]+$/,'');
+    b.onclick = () => { cur = i; play(true) };
+    const x = document.createElement('button'); x.type='button'; x.className='del'; x.textContent = '×'; x.setAttribute('aria-label','곡 지우기');
+    x.onclick = async () => { await dbDel(t.id); URL.revokeObjectURL(t.url); const was = i===cur; tracks.splice(i,1); if(i<cur) cur--; if(was){ cur = tracks.length ? cur % tracks.length : 0; audio.pause(); if(tracks.length && wantPlay) play(true); else label() } render() };
+    li.append(b,x); list.append(li);
+  });
+  label();
 }
-function startSynth(){
-  ctx = new (window.AudioContext||window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = 0.0001; master.connect(ctx.destination);
-  const pad = ctx.createBiquadFilter(); pad.type='lowpass'; pad.frequency.value = 1100; pad.connect(master);
-  const rev = makeReverb(); pad.connect(rev);
-  const bell = ctx.createGain(); bell.gain.value = 1; bell.connect(master); bell.connect(rev);
-  let bar = 0;
-  function schedule(){
-    const t = ctx.currentTime + .1, L = 8;
-    CHORDS[bar%4].forEach(n => { tone(hz(n), t, L-.5, 'sine', .11, pad, 2.2, 2.5); tone(hz(n+12), t, L-1, 'triangle', .02, pad, 2.5, 2.5) });
-    // 가끔 울리는 벨 (부드러운 멜로디 느낌)
-    let at = 1.2;
-    while(at < L-1){
-      if(Math.random() < .7){ const n = BELLS[Math.floor(Math.random()*BELLS.length)]; tone(hz(n), t+at, 1.4, 'sine', .05, bell, .01, 2.6) }
-      at += 1 + Math.floor(Math.random()*2)*1.0;
-    }
-    bar++;
-    timers.push(setTimeout(schedule, (L-.4)*1000));
-  }
-  schedule();
+let fadeT;
+function fadeTo(v, sec, done){
+  clearInterval(fadeT); const from = audio.volume, t0 = performance.now();
+  fadeT = setInterval(() => { const k = Math.min(1,(performance.now()-t0)/(sec*1000)); audio.volume = Math.max(0,Math.min(1,from+(v-from)*k)); if(k>=1){ clearInterval(fadeT); done && done() } }, 50);
 }
-function fade(to, sec){
-  if(master){ master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(master.gain.value, ctx.currentTime); master.gain.linearRampToValueAtTime(to, ctx.currentTime+sec) }
-  if(audioEl){ const from = audioEl.volume, t0 = performance.now(); const step = () => { const k = Math.min(1,(performance.now()-t0)/(sec*1000)); audioEl.volume = from+(to-from)*k; if(k<1) requestAnimationFrame(step) }; step() }
+async function play(fresh){
+  if(!tracks.length){ panel.hidden = false; picker.click(); return }
+  wantPlay = true;
+  if(fresh || !audio.src){ audio.src = tracks[cur].url; audio.volume = 0 }
+  try{ await audio.play(); fadeTo(vol, 2.5) }catch(e){ wantPlay = false }
+  render();
 }
-async function turnOn(){
-  on = true; setUi();
-  if(!started){
-    started = true;
-    if(C.bgm){ audioEl = new Audio(C.bgm); audioEl.loop = true; audioEl.volume = 0; try{ await audioEl.play() }catch{ on=false; started=false; setUi(); return } fade(VOL, 3) }
-    else { startSynth(); fade(VOL, 4) }
-  }else{
-    if(audioEl){ try{ await audioEl.play() }catch{} } else if(ctx.state==='suspended'){ await ctx.resume() }
-    fade(VOL, 1.5);
-  }
+function pause(){ wantPlay = false; fadeTo(0, 1, () => { audio.pause(); label() }); label() }
+function toggle(){ (wantPlay && !audio.paused) ? pause() : play(false) }
+function next(){ if(!tracks.length) return; cur = (cur+1) % tracks.length; play(true) }
+audio.onended = () => { if(tracks.length) next() };   // 끝나면 다음 곡, 마지막 곡 다음엔 처음부터 반복
+audio.onerror = () => { if(tracks.length > 1) next() };
+
+picker.onchange = async () => {
+  const files = [...picker.files].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(f.name));
+  for(const f of files){ await dbAdd(f) }
+  picker.value = '';
+  await load();
+  if(files.length && !wantPlay) play(true);
+};
+async function load(){
+  tracks.forEach(t => URL.revokeObjectURL(t.url));
+  const rows = (await dbAll()).sort((a,b)=>a.id-b.id);
+  const curName = tracks[cur]?.name;
+  tracks = rows.map(r => ({id:r.id, name:r.name, url:URL.createObjectURL(r.file)}));
+  const k = tracks.findIndex(t => t.name === curName); cur = k>=0 ? k : 0;
+  render();
 }
-function turnOff(){
-  on = false; setUi(); fade(0.0001, 1.2);
-  setTimeout(() => { if(!on){ if(audioEl) audioEl.pause(); else if(ctx) ctx.suspend() } }, 1400);
-}
-const toggle = () => on ? turnOff() : turnOn();
-btn.onclick = toggle;
-document.addEventListener('keydown', e => { if(e.key==='m'||e.key==='M'||e.key==='ㅡ'){ if(!document.querySelector('dialog[open]')) toggle() } });
-// 브라우저는 소리 자동 재생을 막아서, 화면을 처음 누르거나 키를 누르는 순간 음악을 시작해요(전체 화면 버튼 포함).
-let userTouched = false;
-function firstGesture(e){
-  if(userTouched) return; userTouched = true;
-  if(e.target && e.target.closest && e.target.closest('#bgmBtn')) return;
-  if(!started && C.bgm && C.bgmAutoStart !== false) turnOn();
-}
-addEventListener('pointerdown', firstGesture, {capture:true});
-addEventListener('keydown', firstGesture, {capture:true});
-setUi();
+$('#bgmPlay').onclick = toggle;
+$('#bgmNext').onclick = next;
+$('#bgmAdd').onclick = () => picker.click();
+const vr = $('#bgmVol'); vr.value = Math.round(vol*100);
+vr.oninput = () => { vol = vr.value/100; localStorage.setItem('bgm-vol', vol); if(!audio.paused){ clearInterval(fadeT); audio.volume = vol } };
+btn.onclick = () => { panel.hidden = !panel.hidden };
+$('#bgmClose').onclick = () => { panel.hidden = true };
+document.addEventListener('keydown', e => { if(document.querySelector('dialog[open]') || e.target.matches('input,textarea')) return; if(e.key==='m'||e.key==='M'||e.key==='ㅡ') toggle() });
+audio.addEventListener('play', label); audio.addEventListener('pause', label);
+load();
 })();
 </script>
 </body>
