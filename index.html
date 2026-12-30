@@ -58,8 +58,8 @@ aside.qrbox span{display:block;margin-top:4px}
 aside.qrbox .how{display:block;font-style:normal;font-weight:600;font-size:clamp(11px,.85vw,17px);line-height:1.55;color:#4a5a86;margin-top:6px;text-align:left;padding:0 6px}
 .qr{aspect-ratio:1;margin:auto}.qr svg{display:block;width:100%;height:auto}
 
-.bubble{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.55em;max-width:min(38vw,760px);padding:.62em 1.05em .62em .8em;border-radius:1.3em;
-  font-size:clamp(17px,1.7vw,40px);font-weight:700;line-height:1.32;z-index:1;text-shadow:0 2px 10px #0a102a66;overflow-wrap:anywhere;will-change:transform,opacity;background-color:#0d1b3a2e}
+.bubble{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.55em;max-width:min(24vw,460px);padding:.62em 1.05em .62em .8em;border-radius:1.3em;
+  font-size:clamp(12px,1vw,24px);font-weight:700;line-height:1.32;z-index:1;text-shadow:0 2px 10px #0a102a66;overflow-wrap:anywhere;will-change:transform,opacity;background-color:#0d1b3a2e}
 .bubble .ic{font-size:1.15em;flex:none;filter:drop-shadow(0 2px 4px #0003)}
 .bubble.new{box-shadow:inset 0 1px 1px #ffffff80,0 0 0 2px #ffd36baa,0 12px 38px #0a102a33}
 .floatIcon{position:absolute;left:0;top:0;line-height:1.2;z-index:1;filter:drop-shadow(0 4px 8px #0a102a40);will-change:transform,opacity;pointer-events:none}
@@ -177,7 +177,7 @@ dialog .url{font-size:13px;color:#7a84a0;word-break:break-all;margin-top:8px}
   </dialog>
 </div>
 
-<script src="config.js?v=20261227b"></script>
+<script src="config.js?v=20261230"></script>
 <script src="qrcode.js"></script>
 <script>
 (() => {
@@ -294,7 +294,10 @@ let fresh = [], queue = [], previous = null, freshIcons = [];
 function next(){
   if(fresh.length) return fresh.shift();
   if(!queue.length){ queue = shuffle([...notes]); if(queue.length>1 && queue[0]===previous) queue.push(queue.shift()) }
-  return queue.shift();
+  // 지금 화면에 떠 있는 메시지는 건너뛰어요(같은 메시지가 동시에 두 번 뜨지 않게). 다 끝나면 처음부터 다시 돌아가요.
+  const onScreen = new Set([...active].map(p => p.id));
+  const i = queue.findIndex(d => !onScreen.has(d.id));
+  return i < 0 ? null : queue.splice(i,1)[0];
 }
 const active = new Set();
 const DUR = 24000;
@@ -309,7 +312,7 @@ function path(x,dx,w,h,spin){
     }
     const head = $('header').getBoundingClientRect();
     const fadeTop = Math.max(0,Math.min(1,(top-head.bottom+40)/140));
-    return {offset:t, opacity: vis*Math.min(1,fadeTop)*Math.max(0,Math.min(1,t/.12)),
+    return {offset:t, opacity: vis*Math.min(1,fadeTop)*Math.max(0,Math.min(1,t/.06)),
       transform:'translate3d('+left+'px,'+top+'px,0)'+(spin?' rotate('+(-14+t*28)+'deg)':'')};
   });
 }
@@ -322,7 +325,9 @@ function spawn(offset=0){
   const ic = document.createElement('span'); ic.className='ic'; ic.textContent = icons[d.icon] || icons[0];
   const tx = document.createElement('span'); tx.textContent = d.body;
   el.append(ic, tx); wall.append(el);
-  const w = el.offsetWidth, h = el.offsetHeight, W = innerWidth, H = innerHeight, space = Math.max(0, W-w-32);
+  const qr = (!wall.classList.contains('hideqr') && innerWidth>760) ? $('aside.qrbox').getBoundingClientRect() : null;
+  // QR 상자가 보일 때는 그 왼쪽에서만 띄워요(QR 뒤로 지나가는 메시지는 안 보여서 자리만 차지해요).
+  const w = el.offsetWidth, h = el.offsetHeight, W = (qr && qr.width) ? qr.left - 24 : innerWidth, H = innerHeight, space = Math.max(0, W-w-32);
   let best = null, score = -1;
   for(const p of active) p.age = p.anim.currentTime/DUR;
   for(let k=0;k<90;k++){
@@ -338,13 +343,13 @@ function spawn(offset=0){
     if(q>score){ best={x,dx}; score=q } if(score>1.2) break;
   }
   // 겹칠 것 같으면 지금은 띄우지 않고 잠시 뒤에 다시 시도해요(너무 오래 못 띄우면 그냥 띄워요).
-  if(offset===0 && score < 1.0 && crowded < 4){
+  if(offset===0 && score < 1.0 && crowded < 6){
     crowded++; el.remove(); if(isFresh) fresh.unshift(d); else queue.unshift(d); return false;
   }
   crowded = 0;
   const anim = el.animate(path(best.x,best.dx,w,h,false), {duration:DUR, fill:'both', easing:'linear'});
   anim.currentTime = offset*DUR;
-  const item = {anim, x:best.x, dx:best.dx, w, h}; active.add(item);
+  const item = {anim, id:d.id, x:best.x, dx:best.dx, w, h}; active.add(item);
   anim.onfinish = () => { el.remove(); active.delete(item) };
   lastSpawn = performance.now();
   return true;
@@ -363,8 +368,8 @@ function floatIcon(offset=0){
   anim.currentTime = offset*anim.effect.getTiming().duration;
   anim.onfinish = () => el.remove();
 }
-const maxOn = () => innerWidth<760 ? 5 : 8;      // 한 화면에 동시에 떠 있는 메시지 수
-const GAP = 2200;                                   // 새 메시지 사이 최소 간격(ms)
+const maxOn = () => innerWidth<760 ? 6 : 30;      // 한 화면에 동시에 떠 있는 메시지 수
+const GAP = 600;                                    // 새 메시지 사이 최소 간격(ms)
 let tick, emojiTick;
 function start(){
   for(const p of active) p.anim.cancel(); active.clear();
@@ -377,7 +382,7 @@ function start(){
     lastSpawn = performance.now();
   }
   emojiTick = setInterval(()=>{ if(!document.hidden) floatIcon() }, innerWidth<760?5400:3200);
-  tick = setInterval(()=>{ if(!document.hidden && active.size < Math.min(maxOn(), Math.max(notes.length,1)) && performance.now()-lastSpawn > GAP) spawn() }, 700);
+  tick = setInterval(()=>{ if(!document.hidden && active.size < Math.min(maxOn(), Math.max(notes.length,1)) && performance.now()-lastSpawn > GAP) spawn() }, 400);
 }
 let rt, lastW = innerWidth;
 addEventListener('resize', () => { sizeSnow(); if(Math.abs(lastW-innerWidth)<4) return; lastW=innerWidth; clearTimeout(rt); rt=setTimeout(start,250) });
