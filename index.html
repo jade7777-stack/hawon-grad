@@ -61,7 +61,7 @@ aside.qrbox .how{display:block;font-style:normal;font-weight:600;font-size:clamp
 .qr{aspect-ratio:1;margin:auto}.qr svg{display:block;width:100%;height:auto}
 
 .bubble{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.55em;max-width:min(24vw,460px);padding:.62em 1.05em .62em .8em;border-radius:1.3em;
-  font-family:"Gowun Dodum",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:clamp(12px,1vw,24px);font-weight:400;letter-spacing:0;line-height:1.32;z-index:1;text-shadow:0 2px 10px #0a102a66;overflow-wrap:anywhere;will-change:transform,opacity;background-color:#0d1b3a2e}
+  font-family:"Gowun Dodum",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-size:clamp(12px,.92vw,22px);font-weight:400;letter-spacing:0;line-height:1.32;z-index:1;text-shadow:0 2px 10px #0a102a66;overflow-wrap:anywhere;will-change:transform,opacity;background-color:#0d1b3a2e}
 .bubble .ic{font-size:1.15em;flex:none;filter:drop-shadow(0 2px 4px #0003)}
 .bubble.new{box-shadow:inset 0 1px 1px #ffffff80,0 0 0 2px #ffd36baa,0 12px 38px #0a102a33}
 .floatIcon{position:absolute;left:0;top:0;line-height:1.2;z-index:1;filter:drop-shadow(0 4px 8px #0a102a40);will-change:transform,opacity;pointer-events:none}
@@ -310,7 +310,7 @@ function path(x,dx,w,h,spin){
     const t=i/60, left=x+t*dx, top=H-t*(H+h);
     if(r && r.width){
       const d = Math.hypot(Math.max(0,left-r.right,r.left-left-w), Math.max(0,top-r.bottom,r.top-top-h));
-      const u = Math.max(0,Math.min(1,(d-24)/120)); vis = Math.min(vis, u*u*(3-2*u));
+      const u = Math.max(0,Math.min(1,(d-8)/40)); vis = Math.min(vis, u*u*(3-2*u));
     }
     const head = $('header').getBoundingClientRect();
     const fadeTop = Math.max(0,Math.min(1,(top-head.bottom+40)/140));
@@ -318,40 +318,50 @@ function path(x,dx,w,h,spin){
       transform:'translate3d('+left+'px,'+top+'px,0)'+(spin?' rotate('+(-14+t*28)+'deg)':'')};
   });
 }
-let crowded = 0;   // 자리가 없어 미룬 횟수
+// 모든 메시지는 같은 빠르기로 올라가요(서로 따라잡아 겹치지 않게). 자리가 없으면 억지로 띄우지 않고 기다려요.
+const speed = () => (innerHeight + 90) / DUR;   // px/ms
 function spawn(offset=0){
   if(!notes.length && !fresh.length) return false;
   const isFresh = fresh.length>0;
-  const d = next(); if(!d) return false; previous = d;
+  const d = next(); if(!d) return false;
   const el = document.createElement('div'); el.className = 'bubble glass' + (isFresh?' new':'');
   const ic = document.createElement('span'); ic.className='ic'; ic.textContent = icons[d.icon] || icons[0];
   const tx = document.createElement('span'); tx.textContent = d.body;
   el.append(ic, tx); wall.append(el);
   const qr = (!wall.classList.contains('hideqr') && innerWidth>760) ? $('aside.qrbox').getBoundingClientRect() : null;
-  // QR 상자가 보일 때는 그 왼쪽에서만 띄워요(QR 뒤로 지나가는 메시지는 안 보여서 자리만 차지해요).
-  const w = el.offsetWidth, h = el.offsetHeight, W = (qr && qr.width) ? qr.left - 24 : innerWidth, H = innerHeight, space = Math.max(0, W-w-32);
+  // QR 상자가 보일 때는 그 왼쪽에서만 띄워요(QR 옆을 지나가는 메시지는 흐려져서 잘 안 보여요).
+  const w = el.offsetWidth, h = el.offsetHeight, W = (qr && qr.width) ? qr.left - 60 : innerWidth, H = innerHeight, space = Math.max(0, W-w-32);
+  const dur = (H + h) / speed();
   let best = null, score = -1;
-  for(const p of active) p.age = p.anim.currentTime/DUR;
-  for(let k=0;k<90;k++){
-    let x = rnd(16,16+space), dx = rnd(-.14,.14)*W; dx = Math.max(16-x, Math.min(16+space-x, dx));
+  for(const p of active) p.age = p.anim.currentTime/p.dur;
+  // 가로 자리를 촘촘히 훑어서 겹치지 않는 자리만 고르고, 그중 옆 메시지와 가까운 자리를 주로 써요(빈틈없이 여러 개가 보이게).
+  const ok = [], step = Math.max(12, space/70);
+  for(let x0=16; x0<=16+space+.5; x0+=step){
+    let x = Math.min(16+space, x0 + rnd(0,step)), dx = rnd(-.02,.02)*W; dx = Math.max(16-x, Math.min(16+space-x, dx));
     let q = Infinity;
     for(const p of active){
-      for(let u=0; u<=1-offset; u+=.1){
-        const dy = Math.abs((H+h)*(1-offset-u)-h/2-((H+p.h)*(1-p.age-u)-p.h/2));
-        const dist = Math.abs(x+dx*(offset+u)+w/2-(p.x+p.dx*(p.age+u)+p.w/2));
-        q = Math.min(q, Math.max(dy/((h+p.h)/2+10), dist/((w+p.w)/2+16)));
+      for(let i=0;i<=12;i++){
+        const ms = i/12 * dur*(1-offset), nt = offset + ms/dur, pt = p.age + ms/p.dur;
+        if(pt > 1) break;
+        const dy = Math.abs((H - nt*(H+h) + h/2) - (H - pt*(H+p.h) + p.h/2));
+        const dist = Math.abs(x+dx*nt+w/2-(p.x+p.dx*pt+p.w/2));
+        q = Math.min(q, Math.max(dy/((h+p.h)/2+14), dist/((w+p.w)/2+20)));
       }
+      if(q < 1) break;
     }
-    if(q>score){ best={x,dx}; score=q } if(score>1.2) break;
+    if(q >= 1) ok.push({x,dx,q});
   }
-  // 겹칠 것 같으면 지금은 띄우지 않고 잠시 뒤에 다시 시도해요(너무 오래 못 띄우면 그냥 띄워요).
-  if(offset===0 && score < 1.0 && crowded < 6){
-    crowded++; el.remove(); if(isFresh) fresh.unshift(d); else queue.unshift(d); return false;
+  if(ok.length){
+    ok.sort((m,n) => m.q-n.q);
+    best = Math.random()<.65 ? ok[Math.floor(rnd(0, Math.min(3, ok.length)))] : ok[Math.floor(rnd(0, ok.length))];
+    score = best.q;
   }
-  crowded = 0;
-  const anim = el.animate(path(best.x,best.dx,w,h,false), {duration:DUR, fill:'both', easing:'linear'});
-  anim.currentTime = offset*DUR;
-  const item = {anim, id:d.id, x:best.x, dx:best.dx, w, h}; active.add(item);
+  // 겹칠 자리밖에 없으면 띄우지 않고, 잠시 뒤에 다시 시도해요.
+  if(score < 1){ el.remove(); if(isFresh) fresh.unshift(d); else queue.unshift(d); return false }
+  previous = d;
+  const anim = el.animate(path(best.x,best.dx,w,h,false), {duration:dur, fill:'both', easing:'linear'});
+  anim.currentTime = offset*dur;
+  const item = {anim, dur, id:d.id, x:best.x, dx:best.dx, w, h}; active.add(item);
   anim.onfinish = () => { el.remove(); active.delete(item) };
   lastSpawn = performance.now();
   return true;
@@ -380,7 +390,7 @@ function start(){
   if(notes.length){
     for(let i=0;i<Math.min(innerWidth<760?3:6, notes.length);i++) floatIcon(.08+i*.115);
     const n = Math.min(maxOn(), notes.length);
-    for(let i=0;i<n;i++) spawn(notes.length===1 ? .075 : .73 - i*.73/n);
+    if(notes.length===1) spawn(.075); else for(let i=0, placed=0; i<n*4 && placed<n; i++) if(spawn(rnd(.04,.78))) placed++;
     lastSpawn = performance.now();
   }
   emojiTick = setInterval(()=>{ if(!document.hidden) floatIcon() }, innerWidth<760?5400:3200);
